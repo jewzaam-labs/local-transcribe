@@ -36,7 +36,7 @@ def load_settings(*, path: Path | None = None) -> Settings:
 
     try:
         raw = json.loads(target.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError) as exc:
+    except (ValueError, OSError) as exc:  # ValueError: bad JSON or bad UTF-8
         logger.debug("settings load failed, using defaults error=%s", exc)
         return Settings()
 
