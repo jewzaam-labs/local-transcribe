@@ -341,8 +341,8 @@ def transcribe_wav(
     try:
         with wave.open(wav_path, "rb") as wf:
             audio_duration = wf.getnframes() / wf.getframerate()
-    except Exception:
-        logger.warning("Could not read WAV duration from %s", wav_path)
+    except Exception as e:
+        logger.warning("Could not read WAV duration from %s: %s", wav_path, e)
 
     try:
         model = get_or_create_model(
@@ -402,8 +402,8 @@ def transcribe_wav_segments(
     try:
         with wave.open(wav_path, "rb") as wf:
             audio_duration = wf.getnframes() / wf.getframerate()
-    except Exception:
-        logger.warning("Could not read WAV duration from %s", wav_path)
+    except Exception as e:
+        logger.warning("Could not read WAV duration from %s: %s", wav_path, e)
 
     try:
         model = get_or_create_model(

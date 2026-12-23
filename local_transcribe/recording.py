@@ -156,6 +156,15 @@ class RecordingSession:
             total -= now - self._pause_start
         return max(0.0, total)
 
+    @property
+    def device_name(self) -> str:
+        """Name of the input device, or "Unknown" if it cannot be queried."""
+        try:
+            return str(_sd().query_devices(self._device_id)["name"])
+        except Exception as e:
+            logger.debug("device name lookup failed: %s", e)
+            return "Unknown"
+
     def _pick_capture_rate(self) -> int:
         """Return SAMPLE_RATE if the device accepts it, else its default rate.
 
@@ -188,13 +197,12 @@ class RecordingSession:
         Raises:
             RecordingError: If the microphone cannot be accessed.
         """
-        self._capture_rate = self._pick_capture_rate()
-        if self._capture_rate != SAMPLE_RATE:
-            self._resampler = _av().audio.resampler.AudioResampler(
-                format="s16", layout="mono", rate=SAMPLE_RATE
-            )
-
         try:
+            self._capture_rate = self._pick_capture_rate()
+            if self._capture_rate != SAMPLE_RATE:
+                self._resampler = _av().audio.resampler.AudioResampler(
+                    format="s16", layout="mono", rate=SAMPLE_RATE
+                )
             self._stream = _sd().InputStream(
                 samplerate=self._capture_rate,
                 channels=AUDIO_CHANNELS,
