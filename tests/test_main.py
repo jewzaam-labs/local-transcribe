@@ -70,6 +70,12 @@ class TestMain:
         assert exc.value.code == 1
         assert "cannot use --model with --config" in capsys.readouterr().err
 
+    def test_empty_config_path_is_reported(self, capsys):
+        with pytest.raises(SystemExit) as exc:
+            _run(["transcribe", "x.wav", "--config", ""])
+        assert exc.value.code == 1
+        assert "error: cannot read config" in capsys.readouterr().err
+
     def test_config_values_reach_record(self, tmp_path):
         path = tmp_path / "c.json"
         path.write_text(json.dumps({"model": "tiny", "vad_filter": False}), "utf-8")
