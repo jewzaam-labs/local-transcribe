@@ -35,10 +35,18 @@ _CONFIG_DEFAULTS = {
 
 
 def _load_config(path: str) -> dict:
-    """Load and return a JSON config file."""
+    """Load and return a JSON config file; exit 1 with a message if unusable."""
     resolved = os.path.abspath(os.path.expanduser(path))
-    with open(resolved, encoding="utf-8") as f:
-        return json.load(f)
+    try:
+        with open(resolved, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:  # ValueError: bad JSON or bad UTF-8
+        print(f"error: cannot read config {resolved}: {exc}", file=sys.stderr)
+        sys.exit(1)
+    if not isinstance(data, dict):
+        print(f"error: config {resolved} must be a JSON object", file=sys.stderr)
+        sys.exit(1)
+    return data
 
 
 def _apply_config(args: argparse.Namespace, config: dict) -> None:
@@ -47,7 +55,8 @@ def _apply_config(args: argparse.Namespace, config: dict) -> None:
     If --config is set, CLI args that overlap with config keys are an error.
     Config file values win for all managed keys — no precedence ambiguity.
     """
-    has_config = bool(config)
+    # Keyed on --config, not dict truthiness: an empty {} file is still a config.
+    has_config = getattr(args, "config", None) is not None
     if has_config:
         # Reject CLI args that conflict with config-managed keys
         conflicts = [
@@ -160,7 +169,7 @@ def _add_gpu_args(parser: argparse.ArgumentParser) -> None:
 def _cmd_record(args: argparse.Namespace) -> None:
     """Record from microphone with tkinter GUI."""
     setup_logging(debug=args.debug, quiet=args.quiet, log_file=args.log_file)
-    logger = logging.getLogger(__name__)
+    logger = logging.getLogger("local_transcribe_ui.__main__")
     logger.debug("startup: args parsed in %.2fs", time.monotonic() - _T_PROCESS_START)
     logger.info("local-transcribe %s", __version__)
 
@@ -199,7 +208,7 @@ def _cmd_record(args: argparse.Namespace) -> None:
 def _cmd_transcribe(args: argparse.Namespace) -> None:
     """Transcribe a WAV file — CLI-only, no GUI."""
     setup_logging(debug=args.debug, quiet=args.quiet, log_file=args.log_file)
-    logger = logging.getLogger(__name__)
+    logger = logging.getLogger("local_transcribe_ui.__main__")
     logger.debug("startup: args parsed in %.2fs", time.monotonic() - _T_PROCESS_START)
     logger.info("local-transcribe %s", __version__)
 
