@@ -12,7 +12,7 @@ import os
 import tkinter as tk
 from typing import TYPE_CHECKING
 
-from local_transcribe.recording import RecordingSession
+from local_transcribe.recording import RecordingError, RecordingSession
 from local_transcribe.chunking import ChunkManager
 from local_transcribe_ui import config
 from local_transcribe_ui.settings import Settings, save_settings
@@ -257,6 +257,9 @@ class RecordingWindow:
         self._controller.on_recording_cancelled()
 
     def _on_toggle_pause(self) -> None:
+        # Key bindings stay live after Done/Cancel; ignore them then.
+        if self._done or self._cancelled:
+            return
         if self._session.is_paused:
             self._session.resume()
             self._status_var.set("Recording:")
@@ -270,12 +273,24 @@ class RecordingWindow:
             self._pause_btn.config(text="Resume")
 
     def _on_done(self) -> None:
+        # <Return> stays bound after Done/Cancel; a second run would stop and
+        # flush twice and start a second poll loop.
+        if self._done or self._cancelled:
+            return
         self._done = True
         self._cancel_pending_afters()
         self._save_position()
 
         # Stop the audio stream so no new samples accumulate
-        self._session.stop()
+        try:
+            self._session.stop()
+        except RecordingError as e:
+            # Nothing captured: report instead of leaving the window stuck.
+            if self._window:
+                self._window.destroy()
+                self._window = None
+            self._controller.on_recording_error(str(e))
+            return
 
         # Flush and signal worker to stop
         self._chunk_manager.flush()
