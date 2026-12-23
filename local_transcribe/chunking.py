@@ -294,6 +294,11 @@ class ChunkManager:
         return self._finished.is_set()
 
     @property
+    def errors(self) -> list[Exception]:
+        """Non-fatal per-chunk transcription errors (those chunks have no text)."""
+        return list(self._errors)
+
+    @property
     def fatal_error(self) -> RuntimeError | None:
         """Non-recoverable error that stopped the worker, if any."""
         return self._fatal_error

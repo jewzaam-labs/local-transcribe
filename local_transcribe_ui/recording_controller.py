@@ -135,9 +135,7 @@ class RecordingController:
                 silence_detector=silence_detector,
             )
         except RecordingError as e:
-            logger.error("%s", e)
-            if self._on_error:
-                self._on_error(str(e))
+            self._fail_start(e)
             return
 
         self._recording_window = RecordingWindow(
@@ -148,16 +146,23 @@ class RecordingController:
             self._chunk_manager,
         )
 
-        # Get device name for display
         try:
-            from local_transcribe.recording import _sd
+            self._session.start()
+        except RecordingError as e:
+            self._fail_start(e)
+            return
+        self._recording_window.show(
+            cwd=os.getcwd(), device_name=self._session.device_name
+        )
 
-            device_name = _sd().query_devices(self._session._device_id)["name"]
-        except Exception:
-            device_name = "Unknown"
-
-        self._session.start()
-        self._recording_window.show(cwd=os.getcwd(), device_name=device_name)
+    def _fail_start(self, error: RecordingError) -> None:
+        """Report a failed start and stop the chunk worker already running."""
+        logger.error("%s", error)
+        if self._chunk_manager is not None:
+            self._chunk_manager.finish(timeout=0)
+        self._recording_window = None
+        if self._on_error:
+            self._on_error(str(error))
 
     def on_recording_done(self) -> None:
         """Called by RecordingWindow when transcription completes."""
@@ -165,8 +170,8 @@ class RecordingController:
         if self._session is not None:
             try:
                 audio_data = self._session.stop()
-            except RecordingError:
-                pass
+            except RecordingError as e:
+                logger.warning("no audio to save: %s", e)
 
         if self._wav_output and audio_data is not None:
             wav_path = os.path.abspath(self._wav_output)
@@ -174,6 +179,11 @@ class RecordingController:
             logger.info("Saved audio to %s", wav_path)
 
         transcript = self._chunk_manager.get_transcript() if self._chunk_manager else ""
+        if self._chunk_manager and self._chunk_manager.errors:
+            logger.warning(
+                "%d chunk(s) failed transcription; transcript is incomplete",
+                len(self._chunk_manager.errors),
+            )
 
         if self._recording_window:
             self._recording_window.destroy()
