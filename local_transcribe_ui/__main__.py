@@ -407,7 +407,7 @@ def main() -> None:
 
     # Load config file if specified, apply to unfilled args
     config = {}
-    if hasattr(args, "config") and args.config:
+    if getattr(args, "config", None) is not None:
         config = _load_config(args.config)
     _apply_config(args, config)
 
